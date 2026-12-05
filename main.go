@@ -2,20 +2,33 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
-	filepath := os.Getenv("FILE_SERVER_CONFIG_PATH")
-	if filepath == "" {
+	fp := os.Getenv("FILE_SERVER_CONFIG_PATH")
+	if fp == "" {
 		panic("filepath is empty")
 	}
-	_, err := os.Stat(filepath)
+
+	var err error
+	fp, err = filepath.Abs(fp)
+	if err != nil {
+		panic(fmt.Errorf("failed to get abs path %v", err))
+	}
+
+	_, err = os.Stat(fp)
 	if err != nil {
 		panic(fmt.Errorf("read file info error: %v", err))
 	}
@@ -27,64 +40,61 @@ func main() {
 	password := base64.RawURLEncoding.EncodeToString(passBytes)
 	fmt.Println("generate new password", password)
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /clash/{id}", func(w http.ResponseWriter, r *http.Request) {
-		ua := r.Header.Get("User-Agent")
-		if !strings.Contains(ua, "FlClash") {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		pass := r.PathValue("id")
-		if pass == "" || pass != password {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		out, err := os.ReadFile(filepath)
-		if err != nil {
-			fmt.Println("read file error", err)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, err = w.Write(out)
-		if err != nil {
-			fmt.Println("write body error", err)
-		}
+	r := gin.Default()
+	g := r.Group("/", validatePathID(password))
+	g.GET("/clash/:id", validateUA("FlClash"), func(ctx *gin.Context) {
+		ctx.File(fp)
 	})
-	mux.HandleFunc("GET /anywhere/{id}", func(w http.ResponseWriter, r *http.Request) {
+
+	g.GET("/anywhere/:id", validateUA("Anywhere"), validateCustomHeader("X-Anywhere-Format", "ajson/1"), func(ctx *gin.Context) {
 		path := os.Getenv("ANYWHERE_CONFIG_PATH")
-		if filepath == "" {
-			w.WriteHeader(http.StatusNotFound)
+		if path == "" {
+			slog.Warn("env ANYWHERE_CONFIG_PATH doesn't exist")
+			ctx.Status(http.StatusNotFound)
 			return
 		}
-		ua := r.Header.Get("User-Agent")
-		if ua != "Anywhere" {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		format := r.Header.Get("X-Anywhere-Format")
-		if format != "ajson/1" {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		pass := r.PathValue("id")
-		if pass == "" || pass != password {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		out, err := os.ReadFile(path)
-		if err != nil {
-			fmt.Println("read file error", err)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, err = w.Write(out)
-		if err != nil {
-			fmt.Println("write body error", err)
-		}
+		ctx.File(path)
 	})
+
 	port := ":8080"
 	fmt.Printf("starting the http server, port: %s\n", port)
-	panic(http.ListenAndServe(port, mux))
+	err = r.Run(port)
+	if err != nil {
+		panic("failed to run the web server")
+	}
+}
+
+func validateUA(snippet string) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		if ua := ctx.GetHeader("User-Agent"); ua == "" || !strings.Contains(ua, snippet) {
+			slog.Warn("receive invalid ua", slog.String("want", snippet), slog.String("get", ua))
+			ctx.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+		ctx.Next()
+	}
+}
+
+func validateCustomHeader(header, value string) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		if header := ctx.GetHeader(header); header != value {
+			slog.Warn("invalid custom header checking", slog.String("want", value), slog.String("get", header))
+			ctx.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+		ctx.Next()
+	}
+}
+
+func validatePathID(id string) gin.HandlerFunc {
+	expected := sha256.Sum256([]byte(id))
+	return func(ctx *gin.Context) {
+		actual := sha256.Sum256([]byte(ctx.Param("id")))
+
+		if subtle.ConstantTimeCompare(expected[:], actual[:]) != 1 {
+			ctx.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		ctx.Next()
+	}
 }
