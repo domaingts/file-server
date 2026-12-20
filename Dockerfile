@@ -1,13 +1,13 @@
-FROM golang:1.27.4-alpine3.24 AS builder
+FROM golang:1.27.5-alpine3.25 AS builder
 
 WORKDIR /app
 
 COPY . .
 
-RUN CGO_ENABLED=0 go build -o file-server ./
+RUN CGO_ENABLED=0 go build -o file-server ./cmd/server/
 
 
-FROM alpine:3.24 AS dist
+FROM alpine:3.25 AS dist
 
 WORKDIR /app
 
