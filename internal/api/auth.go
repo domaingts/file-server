@@ -1,8 +1,8 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -10,12 +10,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type UserProvider interface {
+	CheckUser(ctx context.Context, hashKey []byte) (bool, error)
+}
+
 type AuthConfig struct {
 	Key string
 }
 
 type authHandler struct {
-	config AuthConfig
+	config       AuthConfig
+	userProvider UserProvider
 }
 
 func NewAuthHandler(config AuthConfig) *authHandler {
@@ -33,11 +38,19 @@ func (a *authHandler) anywhereMiddleware() gin.HandlersChain {
 }
 
 func (a *authHandler) idMiddleware() gin.HandlerFunc {
-	expected := sha256.Sum256([]byte(a.config.Key))
 	return func(ctx *gin.Context) {
-		actual := sha256.Sum256([]byte(ctx.Param("id")))
-
-		if subtle.ConstantTimeCompare(expected[:], actual[:]) != 1 {
+		id := ctx.Param("id")
+		if id == "" {
+			ctx.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+		actual := sha256.Sum256([]byte(id))
+		ok, err := a.userProvider.CheckUser(ctx.Request.Context(), actual[:])
+		if err != nil {
+			ctx.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+		if !ok {
 			ctx.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}

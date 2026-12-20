@@ -13,6 +13,7 @@ import (
 
 var (
 	ErrAlreadyExists = errors.New("user already exists")
+	ErrUserNotFound  = errors.New("empty users table")
 )
 
 func InitDB(ctx context.Context, dbPath string) (*sql.DB, error) {
