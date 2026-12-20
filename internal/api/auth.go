@@ -32,7 +32,7 @@ func NewAuthHandler(config AuthConfig, userProvider UserProvider) *authHandler {
 }
 
 func (a *authHandler) clashMiddleware() gin.HandlersChain {
-	return gin.HandlersChain{validateUA("FIClash")}
+	return gin.HandlersChain{validateUA("FlClash")}
 }
 
 func (a *authHandler) anywhereMiddleware() gin.HandlersChain {

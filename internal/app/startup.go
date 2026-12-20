@@ -19,7 +19,7 @@ func (a *App) Initialize(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
+	a.db = db
 	handler := buildReadyHandler(*a.config, db)
 	a.startup.ActivateReady(handler)
 	return nil
