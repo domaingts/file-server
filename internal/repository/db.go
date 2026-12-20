@@ -32,8 +32,6 @@ func InitDB(ctx context.Context, dbPath string) (*sql.DB, error) {
 	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)",
 		filepath.ToSlash(dbPath))
 
-	fmt.Println("dbPath:", dbPath)
-	fmt.Println("dsn:", dsn)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)

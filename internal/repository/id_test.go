@@ -18,7 +18,7 @@ func TestDBStoreAndQuery(t *testing.T) {
 	}
 	defer db.Close()
 	hashKey := sha256.Sum256([]byte("1"))
-	err = StoreUser(t.Context(), db, entity.User{HashKey: hashKey[:]})
+	err = StoreUser(t.Context(), db, entity.User{ID: 1, HashKey: hashKey[:]})
 	if err != nil {
 		t.Fatal(err)
 	}

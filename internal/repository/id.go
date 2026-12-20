@@ -14,7 +14,7 @@ func StoreUser(ctx context.Context, db *sql.DB, user entity.User) error {
 	}
 	defer tx.Rollback()
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO users (id, hash_key) VALUES (?)
+		INSERT INTO users (id, hash_key) VALUES (?, ?)
 		ON CONFLICT(id) DO NOTHING`,
 		user.ID, user.HashKey)
 	if err != nil {
