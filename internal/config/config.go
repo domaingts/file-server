@@ -7,9 +7,9 @@ import (
 )
 
 type Config struct {
-	AppHost       string
-	AppPort       string
-	LoginPassword string
+	AppHost string
+	AppPort string
+	DBPath  string
 
 	ClashPath    string
 	AnywherePath string
@@ -17,10 +17,10 @@ type Config struct {
 
 func LoadFromEnv() (*Config, error) {
 	cfg := &Config{
-		AppHost:       strings.TrimSpace(os.Getenv("APP_HOST")),
-		AppPort:       getString("APP_PORT", "8080"),
-		LoginPassword: strings.TrimSpace(os.Getenv("LOGIN_PASSWORD")),
-		ClashPath:     strings.TrimSpace(os.Getenv("CLASH_CONFIG_PATH")),
+		AppHost:      strings.TrimSpace(os.Getenv("APP_HOST")),
+		AppPort:      getString("APP_PORT", "8080"),
+		DBPath:       getString("DB_PATH", "./sqlite.db"),
+		ClashPath:    strings.TrimSpace(os.Getenv("CLASH_CONFIG_PATH")),
 		AnywherePath: strings.TrimSpace(os.Getenv("ANYWHERE_CONFIG_PATH")),
 	}
 	return cfg, nil

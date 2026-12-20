@@ -11,6 +11,7 @@ import (
 )
 
 type UserProvider interface {
+	LoadOrCreateUser(ctx context.Context) error
 	CheckUser(ctx context.Context, hashKey []byte) (bool, error)
 }
 
@@ -23,9 +24,10 @@ type authHandler struct {
 	userProvider UserProvider
 }
 
-func NewAuthHandler(config AuthConfig) *authHandler {
+func NewAuthHandler(config AuthConfig, userProvider UserProvider) *authHandler {
 	return &authHandler{
-		config: config,
+		config:       config,
+		userProvider: userProvider,
 	}
 }
 

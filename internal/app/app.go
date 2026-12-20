@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"database/sql"
 	"net/http"
 
 	"github.com/domaingts/file-server/internal/api"
@@ -11,6 +13,8 @@ import (
 type App struct {
 	config  *config.Config
 	startup *api.Startup
+
+	db *sql.DB
 }
 
 func New() (*App, error) {
@@ -28,23 +32,28 @@ func NewWithConfig(cfg *config.Config) (*App, error) {
 	}, nil
 }
 
-func buildReadyHandler(cfg config.Config) http.Handler {
+func buildReadyHandler(cfg config.Config, db *sql.DB) http.Handler {
+	userSerivce := service.NewUserService(db)
+	_ = userSerivce.LoadOrCreateUser(context.Background())
 	clashService := service.NewConfigService(cfg.ClashPath)
 	anywhereService := service.NewConfigService(cfg.AnywherePath)
 	authConfig := appAuthConfig(cfg)
 	return api.NewRouter(
+		userSerivce,
 		clashService,
 		anywhereService,
 		authConfig,
 	)
 }
 
-func appAuthConfig(cfg config.Config) api.AuthConfig {
-	return api.AuthConfig{
-		Key: cfg.LoginPassword,
-	}
+func appAuthConfig(_ config.Config) api.AuthConfig {
+	return api.AuthConfig{}
 }
 
 func (a *App) Close() error {
+	err := a.db.Close()
+	if err != nil {
+		return err
+	}
 	return nil
 }

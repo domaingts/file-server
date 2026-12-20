@@ -7,13 +7,20 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/domaingts/file-server/internal/repository"
 )
 
 func (a *App) Initialize(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	handler := buildReadyHandler(*a.config)
+	db, err := repository.InitDB(ctx, a.config.DBPath)
+	if err != nil {
+		return err
+	}
+
+	handler := buildReadyHandler(*a.config, db)
 	a.startup.ActivateReady(handler)
 	return nil
 }
